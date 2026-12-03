@@ -122,3 +122,38 @@ class SaleBase(ABC):
     # Nesne bilgisini okunabilir metin olarak dondurur
     def __str__(self) -> str:
         return f"[{self._sale_id}] {self._buyer_name} - {self._amount_kg} kg ({self._status})"
+class WholesaleSale(SaleBase):
+    """Toptan satis sinifi."""
+    def __init__(self, sale_id: str, harvest_id: str, buyer_name: str, amount_kg: float, unit_price: float, sale_date, status: str = "offered", discount_rate: float = 0.10) -> None:
+            super().__init__(sale_id, harvest_id, buyer_name, amount_kg, unit_price, sale_date, status)
+            self.discount_rate = discount_rate
+
+    def calculate_total(self) -> float:
+             return self.base_amount() * (1 - self.discount_rate)
+
+    def summary(self) -> str:
+             return f"Toptan Satis: {self._amount_kg} kg, Toplam Tutar: {self.calculate_total():.2f}"  
+class RetailSale(SaleBase):
+    """Perakende satis sinifi."""
+
+    def __init__(self, sale_id: str, harvest_id: str, buyer_name: str, amount_kg: float, unit_price: float, sale_date, status: str = "offered", tax_rate: float = 0.20) -> None:
+        super().__init__(sale_id, harvest_id, buyer_name, amount_kg, unit_price, sale_date, status)
+        self.tax_rate = tax_rate
+
+    def calculate_total(self) -> float:
+        return self.base_amount() * (1 + self.tax_rate)
+
+    def summary(self) -> str:
+        return f"Perakende Satis: {self._amount_kg} kg, Toplam Tutar: {self.calculate_total():.2f}"
+class ContractSale(SaleBase):
+    """Sozlesmeli satis sinifi."""
+
+    def __init__(self, sale_id: str, harvest_id: str, buyer_name: str, amount_kg: float, unit_price: float, sale_date, status: str = "offered", discount_rate: float = 0.15) -> None:
+        super().__init__(sale_id, harvest_id, buyer_name, amount_kg, unit_price, sale_date, status)
+        self.discount_rate = discount_rate
+
+    def calculate_total(self) -> float:
+        return self.base_amount() * (1 - self.discount_rate)
+
+    def summary(self) -> str:
+        return f"Sozlesmeli Satis: {self._amount_kg} kg, Toplam Tutar: {self.calculate_total():.2f}"
