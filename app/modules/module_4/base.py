@@ -122,6 +122,37 @@ class SaleBase(ABC):
     # Nesne bilgisini okunabilir metin olarak dondurur
     def __str__(self) -> str:
         return f"[{self._sale_id}] {self._buyer_name} - {self._amount_kg} kg ({self._status})"
+    def validate_positive_values(self) -> None:
+        if self._amount_kg <= 0:
+            raise ValueError("Miktar (kg) sifirdan buyuk olmalidir.")
+        if self._unit_price <= 0:
+            raise ValueError("Birim fiyat sifirdan buyuk olmalidir.")
+
+    def mark_completed(self) -> None:
+        if self._status == "cancelled":
+            raise ValueError("Iptal edilmis satis tamamlanamaz.")
+        self._status = "completed"
+
+    def cancel_sale(self) -> None:
+        if self._status == "completed":
+            raise ValueError("Tamamlanmis satis iptal edilemez.")
+        self._status = "cancelled"
+
+    def is_completed(self) -> bool:
+        return self._status == "completed"
+
+    def is_cancelled(self) -> bool:
+        return self._status == "cancelled"
+    def validate_buyer_name(self) -> None:
+        if not self._buyer_name or not self._buyer_name.strip():
+            raise ValueError("Alici adi bos olamaz.")
+
+    def validate_sale_date(self) -> None:
+        if not self._sale_date or not self._sale_date.strip():
+            raise ValueError("Satis tarihi bos olamaz.")
+
+    def can_modify(self) -> bool:
+        return not self.is_completed() and not self.is_cancelled()
 class WholesaleSale(SaleBase):
     """Toptan satis sinifi."""
     def __init__(self, sale_id: str, harvest_id: str, buyer_name: str, amount_kg: float, unit_price: float, sale_date, status: str = "offered", discount_rate: float = 0.10) -> None:
@@ -157,3 +188,13 @@ class ContractSale(SaleBase):
 
     def summary(self) -> str:
         return f"Sozlesmeli Satis: {self._amount_kg} kg, Toplam Tutar: {self.calculate_total():.2f}"
+    def set_discount_rate(self, new_rate: float) -> None:
+        if not (0.0 <= new_rate < 1.0):
+            raise ValueError("Indirim orani 0 ile 1 arasinda olmalidir.")
+        self.discount_rate = new_rate
+
+    def discount_amount(self) -> float:
+        return self.base_amount() * self.discount_rate
+
+    def is_valid_contract(self) -> bool:
+        return self._amount_kg > 0 and self._unit_price > 0 and not self.is_cancelled()
