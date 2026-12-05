@@ -198,3 +198,57 @@ class ContractSale(SaleBase):
 
     def is_valid_contract(self) -> bool:
         return self._amount_kg > 0 and self._unit_price > 0 and not self.is_cancelled()
+    def miktar_guncelle(self, yeni_miktar_kg: float) -> None:
+        if not self.can_modify():
+            raise ValueError("Tamamlanmis veya iptal edilmis satisin miktari degistirilemez.")
+        self.amount_kg = yeni_miktar_kg
+
+    def durum_aciklamasi(self) -> str:
+        durum_haritasi = {
+            "offered": "Teklif Verildi",
+            "confirmed": "Onaylandi",
+            "delivered": "Teslim Edildi",
+            "cancelled": "Iptal Edildi",
+            "completed": "Tamamlandi",
+        }
+        return durum_haritasi.get(self._status, f"Bilinmeyen Durum ({self._status})")
+
+    def birim_net_fiyat(self) -> float:
+        return self.calculate_total() / self._amount_kg
+
+    def kargo_dahil_toplam(self, kargo_ucreti: float = 0.0) -> float:
+        if isinstance(kargo_ucreti, bool) or not isinstance(kargo_ucreti, (int, float)) or kargo_ucreti < 0:
+            raise ValueError("Kargo ucreti negatif olamaz.")
+        return self.calculate_total() + float(kargo_ucreti)
+
+    def satis_ozeti_detayli(self) -> dict:
+        return {
+            "satis_no": self._sale_id,
+            "hasat_no": self._harvest_id,
+            "alici": self._buyer_name,
+            "miktar_kg": self._amount_kg,
+            "indirim_tutari": round(self.discount_amount(), 2),
+            "net_tutar": round(self.calculate_total(), 2),
+            "durum": self.durum_aciklamasi(),
+        }
+    def indirim_yuzdesi_hesapla(self) -> float:
+        temel = self.base_amount()
+        if temel <= 0:
+            return 0.0
+        return round((self.discount_amount() / temel) * 100, 2)
+
+    def teslime_hazir_mi(self) -> bool:
+        return self._status == "confirmed" and self._amount_kg > 0 and self._unit_price > 0
+
+    def durum_guncelle(self, yeni_durum: str) -> None:
+        if not self.can_modify():
+            raise ValueError("Tamamlanmis veya iptal edilmis satisin durumu guncellenemez.")
+        self.status = yeni_durum
+
+    def fatura_satiri_olustur(self, kargo_ucreti: float = 0.0) -> str:
+        net = self.kargo_dahil_toplam(kargo_ucreti)
+        return (
+            f"Fatura [{self._sale_id}] | Alici: {self._buyer_name} | "
+            f"Miktar: {self._amount_kg} kg | Durum: {self.durum_aciklamasi()} | "
+            f"Genel Toplam: {net:.2f}"
+        )

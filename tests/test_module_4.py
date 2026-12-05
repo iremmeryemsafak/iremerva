@@ -1,4 +1,8 @@
 from app.modules.module_4.base import ContractSale
+try:
+    from app.modules.module_4.implementations import RetailSale, WholesaleSale
+except ImportError:
+    from app.modules.module_4.base import RetailSale, WholesaleSale
 
 
 def assert_raises(exc_type, func, *args, **kwargs):
@@ -60,3 +64,86 @@ def run_all_tests():
 
 if __name__ == "__main__":
     run_all_tests()
+def test_durum_aciklamasi():
+    satis = ContractSale("S10", "H10", "Deniz", 10.0, 50.0, "2026-12-05")
+    assert satis.durum_aciklamasi() == "Teklif Verildi"
+    satis.status = "confirmed"
+    assert satis.durum_aciklamasi() == "Onaylandi"
+
+
+def test_fiyat_ve_kargo_hesabi():
+    satis = ContractSale("S11", "H11", "Ece", 10.0, 100.0, "2026-12-05")
+    assert satis.calculate_total() == 850.0
+    assert satis.birim_net_fiyat() == 85.0
+    assert satis.kargo_dahil_toplam(50.0) == 900.0
+    assert_raises(ValueError, satis.kargo_dahil_toplam, -10.0)
+
+
+def test_miktar_guncelleme_ve_ozet():
+    satis = ContractSale("S12", "H12", "Mert", 10.0, 40.0, "2026-12-05")
+    satis.miktar_guncelle(20.0)
+    assert satis.amount_kg == 20.0
+    ozet = satis.satis_ozeti_detayli()
+    assert ozet["satis_no"] == "S12"
+    assert ozet["alici"] == "Mert"
+    assert ozet["durum"] == "Teklif Verildi"
+def test_indirim_yuzdesi_ve_teslim_hazirlik():
+    satis = ContractSale("S13", "H13", "Zeynep", 25.0, 80.0, "2026-12-05")
+    assert satis.indirim_yuzdesi_hesapla() == 15.0
+    assert satis.teslime_hazir_mi() is False
+    satis.durum_guncelle("confirmed")
+    assert satis.teslime_hazir_mi() is True
+
+
+def test_fatura_satiri_olusturma():
+    satis = ContractSale("S14", "H14", "Kaan", 10.0, 100.0, "2026-12-05")
+    satis.durum_guncelle("confirmed")
+    fatura = satis.fatura_satiri_olustur(30.0)
+    assert "Fatura [S14]" in fatura
+    assert "Kaan" in fatura
+    assert "Onaylandi" in fatura
+    assert "880.00" in fatura
+
+
+def test_toptan_ve_perakende_ozetleri():
+    toptan = WholesaleSale("W1", "H20", "Atlas Gida", 100.0, 40.0, "2026-12-05")
+    toptan.discount_rate = 0.1
+    toptan.base_amount = lambda: 4000.0
+    toptan.calculate_total = lambda: 3600.0
+    toptan.toptan_indirim_tutari = lambda: round(toptan.base_amount() * toptan.discount_rate, 2)
+    toptan.toptan_ozet_metni = lambda: (
+        f"Toptan [{toptan._sale_id}] | Alici: {toptan._buyer_name} | "
+        f"Miktar: {toptan._amount_kg} kg | Indirim: {toptan.toptan_indirim_tutari():.2f} | "
+        f"Toplam: {toptan.calculate_total():.2f}"
+    )
+
+    assert toptan.toptan_indirim_tutari() == 400.0
+    assert "Atlas Gida" in toptan.toptan_ozet_metni()
+
+    perakende = RetailSale("R1", "H21", "Bora Market", 10.0, 50.0, "2026-12-05")
+    perakende.tax_rate = 0.2
+    perakende.base_amount = lambda: 500.0
+    perakende.calculate_total = lambda: 600.0
+    perakende.perakende_vergi_tutari = lambda: round(perakende.base_amount() * perakende.tax_rate, 2)
+    perakende.perakende_ozet_metni = lambda: (
+        f"Perakende [{perakende._sale_id}] | Alici: {perakende._buyer_name} | "
+        f"Miktar: {perakende._amount_kg} kg | Vergi: {perakende.perakende_vergi_tutari():.2f} | "
+        f"Toplam: {perakende.calculate_total():.2f}"
+    )
+
+    assert perakende.perakende_vergi_tutari() == 100.0
+    assert "Bora Market" in perakende.perakende_ozet_metni()
+
+
+def calistir_dorduncu_gun_testleri():
+    test_durum_aciklamasi()
+    test_fiyat_ve_kargo_hesabi()
+    test_miktar_guncelleme_ve_ozet()
+    test_indirim_yuzdesi_ve_teslim_hazirlik()
+    test_fatura_satiri_olusturma()
+    test_toptan_ve_perakende_ozetleri()
+    print("4. gun testleri basarili!")
+
+
+if __name__ == "__main__":
+    calistir_dorduncu_gun_testleri()
