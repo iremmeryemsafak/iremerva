@@ -252,3 +252,81 @@ class ContractSale(SaleBase):
             f"Miktar: {self._amount_kg} kg | Durum: {self.durum_aciklamasi()} | "
             f"Genel Toplam: {net:.2f}"
         )
+    def kademeli_indirim_tutari(self) -> float:
+        taban = round(self._amount_kg * self._unit_price, 2)
+        if taban <= 0:
+            return 0.0
+        oran = self.indirim_yuzdesi_hesapla()
+        if taban >= 2000.0:
+            oran = min(35.0, oran + 5.0)
+        elif taban >= 1000.0:
+            oran = min(30.0, oran + 2.5)
+        return round(taban * (oran / 100.0), 2)
+
+    def indirimli_tutar_hesapla(self) -> float:
+        taban = round(self._amount_kg * self._unit_price, 2)
+        indirim = self.kademeli_indirim_tutari()
+        return round(max(0.0, taban - indirim), 2)
+
+    def vergi_tutari_hesapla(self, vergi_orani: float = 0.10) -> float:
+        if vergi_orani < 0:
+            raise ValueError("Vergi orani negatif olamaz.")
+        return round(self.indirimli_tutar_hesapla() * vergi_orani, 2)
+
+    def kargolu_ve_vergili_toplam(
+        self, kargo_ucreti: float = 0.0, vergi_orani: float = 0.10
+    ) -> float:
+        if kargo_ucreti < 0:
+            raise ValueError("Kargo ucreti negatif olamaz.")
+        ara_toplam = self.indirimli_tutar_hesapla()
+        vergi = self.vergi_tutari_hesapla(vergi_orani)
+        return round(ara_toplam + vergi + kargo_ucreti, 2)
+
+    def iptal_edilebilir_mi(self) -> bool:
+        durum = getattr(self, "_status", "").lower()
+        return durum != "cancelled" and not self.teslime_hazir_mi()
+
+    def siparisi_iptal_et(self) -> bool:
+        if not self.iptal_edilebilir_mi():
+            return False
+        self._status = "cancelled"
+        return True
+
+    def siparis_gecerli_mi(self) -> bool:
+        if not str(self._buyer_name).strip():
+            return False
+        if self._amount_kg <= 0 or self._unit_price <= 0:
+            return False
+        return getattr(self, "_status", "").lower() != "cancelled"
+
+    def musteri_adi_guncelle(self, yeni_ad: str) -> str:
+        temiz_ad = str(yeni_ad).strip()
+        if not temiz_ad:
+            raise ValueError("Musteri adi bos olamaz.")
+        self._buyer_name = temiz_ad
+        return self._buyer_name
+
+    def kisa_siparis_notu(self) -> str:
+        return (
+            f"Siparis [{self._sale_id}] | Musteri: {self._buyer_name} | "
+            f"Indirimli Tutar: {self.indirimli_tutar_hesapla():.2f}"
+        )
+
+    def detayli_satis_raporu(
+        self, kargo_ucreti: float = 0.0, vergi_orani: float = 0.10
+    ) -> str:
+        taban = round(self._amount_kg * self._unit_price, 2)
+        indirim = self.kademeli_indirim_tutari()
+        ara_toplam = self.indirimli_tutar_hesapla()
+        vergi = self.vergi_tutari_hesapla(vergi_orani)
+        genel_toplam = self.kargolu_ve_vergili_toplam(kargo_ucreti, vergi_orani)
+        gecerli_mi = "Gecerli" if self.siparis_gecerli_mi() else "Gecersiz/Iptal"
+        iptal_durumu = "Iptal Edilebilir" if self.iptal_edilebilir_mi() else "Iptal Edilemez"
+        return (
+            f"Detayli Rapor [{self._sale_id}] | Musteri: {self._buyer_name} | "
+            f"Gecerlilik: {gecerli_mi} | Iptal Durumu: {iptal_durumu} | "
+            f"Miktar: {self._amount_kg:.2f} kg | Birim Fiyat: {self._unit_price:.2f} | "
+            f"Taban Tutar: {taban:.2f} | Indirim: {indirim:.2f} | "
+            f"Indirimli Tutar: {ara_toplam:.2f} | Vergi: {vergi:.2f} | "
+            f"Kargo: {kargo_ucreti:.2f} | Genel Toplam: {genel_toplam:.2f}"
+        )

@@ -147,3 +147,50 @@ def calistir_dorduncu_gun_testleri():
 
 if __name__ == "__main__":
     calistir_dorduncu_gun_testleri()
+
+def test_besinci_gun_kademeli_indirim_ve_iptal():
+    siparis = ContractSale("S15", "H15", "Ece", 20.0, 50.0, "2026-12-06")
+    assert siparis.kademeli_indirim_tutari() == 175.0
+    assert siparis.indirimli_tutar_hesapla() == 825.0
+    assert "Ece" in siparis.kisa_siparis_notu()
+    assert siparis.iptal_edilebilir_mi() is True
+    assert siparis.siparisi_iptal_et() is True
+    assert siparis.iptal_edilebilir_mi() is False
+    assert siparis.siparis_gecerli_mi() is False
+
+
+def test_besinci_gun_buyuk_siparis_ve_musteri():
+    siparis = ContractSale("S16", "H16", "Mert", 50.0, 50.0, "2026-12-06")
+    assert siparis.kademeli_indirim_tutari() == 500.0
+    assert siparis.indirimli_tutar_hesapla() == 2000.0
+    assert siparis.vergi_tutari_hesapla(0.10) == 200.0
+    assert siparis.kargolu_ve_vergili_toplam(40.0, 0.10) == 2240.0
+
+    yeni_ad = siparis.musteri_adi_guncelle("Mert Kaya")
+    assert yeni_ad == "Mert Kaya"
+    assert siparis.siparis_gecerli_mi() is True
+
+    rapor = siparis.detayli_satis_raporu(40.0, 0.10)
+    assert "Detayli Rapor [S16]" in rapor
+    assert "Mert Kaya" in rapor
+    assert "Gecerli" in rapor
+    assert "2240.00" in rapor
+
+
+def test_besinci_gun_hatali_girdiler():
+    siparis = ContractSale("S17", "H17", "Deniz", 10.0, 50.0, "2026-12-06")
+    assert_raises(ValueError, siparis.vergi_tutari_hesapla, -0.05)
+    assert_raises(ValueError, siparis.kargolu_ve_vergili_toplam, -10.0, 0.10)
+    assert_raises(ValueError, siparis.musteri_adi_guncelle, "   ")
+
+
+def calistir_besinci_gun_testleri():
+    calistir_dorduncu_gun_testleri()
+    test_besinci_gun_kademeli_indirim_ve_iptal()
+    test_besinci_gun_buyuk_siparis_ve_musteri()
+    test_besinci_gun_hatali_girdiler()
+    print("5. gun testleri basarili!")
+
+
+if __name__ == "__main__":
+    calistir_besinci_gun_testleri()
