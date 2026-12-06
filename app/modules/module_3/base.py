@@ -2,92 +2,92 @@
 from abc import ABC, abstractmethod
 
 class BaseClass3(ABC):
-    def __init__(self, harvest_id: int, field_id: int, crop_name: str, amount_kg: float, quality: str, status: str, storage_location: str = "Ana Depo"):
-        self.__harvest_id = harvest_id
-        self.__field_id = field_id
-        self.__crop_name = crop_name
-        self.__amount_kg = amount_kg
-        self.__quality = quality
-        self.__status = status
-        self.__storage_location = storage_location
+    def __init__(self, hasat_id: int, parsel_id: int, urun_adi: str, miktar_kg: float, kalite: str, durum: str, depo_konumu: str = "Ana Depo"):
+        self.__hasat_id = hasat_id
+        self.__parsel_id = parsel_id
+        self.__urun_adi = urun_adi
+        self.__miktar_kg = miktar_kg
+        self.__kalite = kalite
+        self.__durum = durum
+        self.__depo_konumu = depo_konumu
 
     @property
-    def harvest_id(self) -> int:
-        return self.__harvest_id
+    def hasat_id(self) -> int:
+        return self.__hasat_id
 
     @property
-    def field_id(self) -> int:
-        return self.__field_id
+    def parsel_id(self) -> int:
+        return self.__parsel_id
 
-    @field_id.setter
-    def field_id(self, value: int):
+    @parsel_id.setter
+    def parsel_id(self, value: int):
         if value <= 0:
             raise ValueError("Parsel ID pozitif olmalıdır!")
-        self.__field_id = value
+        self.__parsel_id = value
 
     @property
-    def crop_name(self) -> str:
-        return self.__crop_name
+    def urun_adi(self) -> str:
+        return self.__urun_adi
 
-    @crop_name.setter
-    def crop_name(self, value: str):
+    @urun_adi.setter
+    def urun_adi(self, value: str):
         if not value:
             raise ValueError("Ürün adı boş olamaz!")
-        self.__crop_name = value
+        self.__urun_adi = value
 
     @property
-    def amount_kg(self) -> float:
-        return self.__amount_kg
+    def miktar_kg(self) -> float:
+        return self.__miktar_kg
 
-    @amount_kg.setter
-    def amount_kg(self, value: float):
+    @miktar_kg.setter
+    def miktar_kg(self, value: float):
         if value < 0:
             raise ValueError("Hasat miktarı negatif olamaz!")
-        self.__amount_kg = value
+        self.__miktar_kg = value
 
     @property
-    def quality(self) -> str:
-        return self.__quality
+    def kalite(self) -> str:
+        return self.__kalite
 
-    @quality.setter
-    def quality(self, value: str):
-        valid_qualities = ["A", "B", "C", "D"]
-        if value not in valid_qualities:
+    @kalite.setter
+    def kalite(self, value: str):
+        gecerli_kaliteler = ["A", "B", "C", "D"]
+        if value not in gecerli_kaliteler:
             raise ValueError("Geçersiz kalite!")
-        self.__quality = value
+        self.__kalite = value
 
     @property
-    def status(self) -> str:
-        return self.__status
+    def durum(self) -> str:
+        return self.__durum
 
-    @status.setter
-    def status(self, value: str):
-        valid_statuses = ["recorded", "stored", "spoiled", "sold"]
-        if value not in valid_statuses:
+    @durum.setter
+    def durum(self, value: str):
+        gecerli_durumlar = ["recorded", "stored", "spoiled", "sold"]
+        if value not in gecerli_durumlar:
             raise ValueError("Geçersiz durum!")
-        self.__status = value
+        self.__durum = value
 
     @property
-    def storage_location(self) -> str:
-        return self.__storage_location
+    def depo_konumu(self) -> str:
+        return self.__depo_konumu
 
-    @storage_location.setter
-    def storage_location(self, value: str):
+    @depo_konumu.setter
+    def depo_konumu(self, value: str):
         if not value:
             raise ValueError("Depo konumu boş olamaz!")
-        self.__storage_location = value
+        self.__depo_konumu = value
 
-    def is_high_quality(self) -> bool:
-        return self.__quality in ["A", "B"]
+    def kaliteli_mi(self) -> bool:
+        return self.__kalite in ["A", "B"]
 
-    def update_amount(self, extra_kg: float) -> None:
-        if self.__amount_kg + extra_kg < 0:
+    def miktar_guncelle(self, ekstra_kg: float) -> None:
+        if self.__miktar_kg + ekstra_kg < 0:
             raise ValueError("Toplam miktar negatif olamaz!")
-        self.__amount_kg += extra_kg
+        self.__miktar_kg += ekstra_kg
 
-    def get_summary(self) -> str:
-        return f"Hasat ID: {self.__harvest_id} - {self.__crop_name} ({self.__amount_kg} kg)"
+    def ozet_getir(self) -> str:
+        return f"Hasat ID: {self.__hasat_id} - {self.__urun_adi} ({self.__miktar_kg} kg)"
 
     @abstractmethod
-    def calculate_storage_value(self) -> float:
+    def depo_degeri_hesapla(self) -> float:
         pass
