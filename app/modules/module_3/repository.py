@@ -4,38 +4,63 @@ from app.modules.module_3.base import BaseClass3
 
 class HarvestRepository:
     def __init__(self):
-        self.__harvests: List[BaseClass3] = []
+        self.__hasatlar: List[BaseClass3] = []
 
     @property
-    def harvests(self) -> List[BaseClass3]:
-        return self.__harvests
+    def hasatlar(self) -> List[BaseClass3]:
+        return self.__hasatlar
 
-    def add_harvest(self, harvest: BaseClass3) -> None:
-        if not isinstance(harvest, BaseClass3):
+    def hasat_ekle(self, hasat: BaseClass3) -> None:
+        if not isinstance(hasat, BaseClass3):
             raise TypeError("Sadece BaseClass3 türünden nesneler eklenebilir!")
         
-        # Aynı ID ile kayıt var mı kontrolü
-        for h in self.__harvests:
-            if h.harvest_id == harvest.harvest_id:
-                raise ValueError(f"Bu ID ({harvest.harvest_id}) ile zaten bir hasat mevcut!")
+        for h in self.__hasatlar:
+            if h.hasat_id == hasat.hasat_id:
+                raise ValueError(f"Bu ID ({hasat.hasat_id}) ile zaten bir hasat mevcut!")
         
-        self.__harvests.append(harvest)
+        self.__hasatlar.append(hasat)
 
-    def get_all_harvests(self) -> List[BaseClass3]:
-        return self.__harvests
+    def tum_hasatlari_getir(self) -> List[BaseClass3]:
+        return self.__hasatlar
 
-    def get_harvest_by_id(self, harvest_id: int) -> Optional[BaseClass3]:
-        for harvest in self.__harvests:
-            if harvest.harvest_id == harvest_id:
-                return harvest
+    def id_gore_hasat_getir(self, hasat_id: int) -> Optional[BaseClass3]:
+        for hasat in self.__hasatlar:
+            if hasat.hasat_id == hasat_id:
+                return hasat
         return None
 
-    def remove_harvest(self, harvest_id: int) -> bool:
-        harvest = self.get_harvest_by_id(harvest_id)
-        if harvest:
-            self.__harvests.remove(harvest)
+    def hasat_sil(self, hasat_id: int) -> bool:
+        hasat = self.id_gore_hasat_getir(hasat_id)
+        if hasat:
+            self.__hasatlar.remove(hasat)
             return True
         return False
 
-    def get_total_count(self) -> int:
-        return len(self.__harvests)
+    def toplam_kayit_sayisi(self) -> int:
+        return len(self.__hasatlar)
+
+    def urun_ismine_gore_ara(self, urun_adi: str) -> List[BaseClass3]:
+        bulunan_urunler = []
+        for hasat in self.__hasatlar:
+            if urun_adi.lower() in hasat.urun_adi.lower():
+                bulunan_urunler.append(hasat)
+        return bulunan_urunler
+
+    def kaliteye_gore_filtrele(self, kalite: str) -> List[BaseClass3]:
+        filtrelenenler = []
+        for hasat in self.__hasatlar:
+            if hasat.kalite.upper() == kalite.upper():
+                filtrelenenler.append(hasat)
+        return filtrelenenler
+
+    def toplam_miktar_kg_hesapla(self) -> float:
+        toplam_kg = 0.0
+        for hasat in self.__hasatlar:
+            toplam_kg += hasat.miktar_kg
+        return toplam_kg
+
+    def toplam_depo_degeri_hesapla(self) -> float:
+        toplam_deger = 0.0
+        for hasat in self.__hasatlar:
+            toplam_deger += hasat.depo_degeri_hesapla()
+        return toplam_deger
