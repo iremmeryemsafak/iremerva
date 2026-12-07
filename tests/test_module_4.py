@@ -194,3 +194,72 @@ def calistir_besinci_gun_testleri():
 
 if __name__ == "__main__":
     calistir_besinci_gun_testleri()
+
+def test_altinci_gun_teslimat_ve_durum_kodu():
+    siparis = ContractSale("S20", "H20", "Zeynep", 20.0, 50.0, "2026-12-10")
+    assert siparis.sozlesme_durum_kodunu_al() == "AKTIF"
+    assert siparis.teslim_suresi_gun(10.0) == 1
+    assert siparis.teslim_suresi_gun(100.0) == 2
+    assert siparis.teslim_suresi_gun(300.0) == 4
+    assert siparis.teslim_suresi_gun(700.0) == 7
+    assert siparis.teslim_tarihi_tahmini(100.0) == "2026-12-12"
+
+    siparis.siparisi_iptal_et()
+    assert siparis.sozlesme_durum_kodunu_al() == "IPTAL"
+    assert_raises(ValueError, siparis.teslim_suresi_gun, 50.0)
+
+
+def test_altinci_gun_taksit_ve_butce_kontrolu():
+    siparis = ContractSale("S21", "H21", "Kaan", 20.0, 50.0, "2026-12-10")
+    plan = siparis.taksit_plani_olustur(4, kargo_ucreti=42.5, vergi_orani=0.10)
+    assert len(plan) == 4
+    assert plan[0]["tutar"] == 237.5
+    assert plan[-1]["kalan_bakiye"] == 0.0
+    assert round(sum(float(item["tutar"]) for item in plan), 2) == 950.0
+
+    uygun = siparis.odeme_uygunlugu_kontrol(250.0, taksit_sayisi=4, kargo_ucreti=42.5, vergi_orani=0.10)
+    assert uygun["uygun_mu"] is True
+    assert uygun["ilk_taksit"] == 237.5
+    assert uygun["fark"] == 12.5
+
+    yetersiz = siparis.odeme_uygunlugu_kontrol(100.0, taksit_sayisi=4, kargo_ucreti=42.5, vergi_orani=0.10)
+    assert yetersiz["uygun_mu"] is False
+    assert yetersiz["fark"] == -137.5
+
+
+def test_altinci_gun_fatura_ve_ozet_karti():
+    siparis = ContractSale("S22", "H22", "Selin", 20.0, 50.0, "2026-12-10")
+    ozet = siparis.fatura_kalemleri_ozeti(kargo_ucreti=25.0, vergi_orani=0.10)
+    assert ozet["siparis_id"] == "S22"
+    assert ozet["ara_toplam"] == 1000.0
+    assert ozet["indirim_tutari"] == 175.0
+    assert ozet["indirimli_tutar"] == 825.0
+    assert ozet["vergi_tutari"] == 82.5
+    assert ozet["kargo_ucreti"] == 25.0
+    assert ozet["genel_toplam"] == 932.5
+
+    kart = siparis.altinci_gun_ozet_kartini_olustur(mesafe_km=80.0, kargo_ucreti=25.0, vergi_orani=0.10)
+    assert "Siparis: S22 | Durum: AKTIF" in kart
+    assert "Genel Toplam: 932.50" in kart
+    assert "Teslimat: 2 gun (2026-12-12)" in kart
+
+
+def test_altinci_gun_hatali_parametreler():
+    siparis = ContractSale("S23", "H23", "Emre", 10.0, 50.0, "2026-12-10")
+    assert_raises(ValueError, siparis.teslim_suresi_gun, -5.0)
+    assert_raises(ValueError, siparis.taksit_plani_olustur, 0)
+    assert_raises(ValueError, siparis.taksit_plani_olustur, 25)
+    assert_raises(ValueError, siparis.odeme_uygunlugu_kontrol, -50.0)
+
+
+def calistir_altinci_gun_testleri():
+    calistir_besinci_gun_testleri()
+    test_altinci_gun_teslimat_ve_durum_kodu()
+    test_altinci_gun_taksit_ve_butce_kontrolu()
+    test_altinci_gun_fatura_ve_ozet_karti()
+    test_altinci_gun_hatali_parametreler()
+    print("6. gun testleri basarili!")
+
+
+if __name__ == "__main__":
+    calistir_altinci_gun_testleri()

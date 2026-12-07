@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from datetime import date
+from datetime import date, datetime, timedelta
 
 # Satis kayitlari icin soyut temel sinif
 class SaleBase(ABC):
@@ -329,4 +329,143 @@ class ContractSale(SaleBase):
             f"Taban Tutar: {taban:.2f} | Indirim: {indirim:.2f} | "
             f"Indirimli Tutar: {ara_toplam:.2f} | Vergi: {vergi:.2f} | "
             f"Kargo: {kargo_ucreti:.2f} | Genel Toplam: {genel_toplam:.2f}"
+        )
+    def _iptal_edilmis_mi(self) -> bool:
+        if hasattr(self, "_is_cancelled"):
+            return bool(getattr(self, "_is_cancelled"))
+        if hasattr(self, "_status"):
+            return str(getattr(self, "_status", "")).lower() == "cancelled"
+        if hasattr(self, "is_cancelled"):
+            attr = getattr(self, "is_cancelled")
+            return bool(attr() if callable(attr) else attr)
+        return False
+
+    def teslim_suresi_gun(self, mesafe_km: float) -> int:
+        if mesafe_km < 0:
+            raise ValueError("Mesafe negatif olamaz.")
+        if not self.siparis_gecerli_mi():
+            raise ValueError("Gecersiz veya iptal edilmis siparis icin teslim suresi hesaplanamaz.")
+        if mesafe_km <= 25:
+            return 1
+        if mesafe_km <= 150:
+            return 2
+        if mesafe_km <= 500:
+            return 4
+        return 7
+
+    def teslim_tarihi_tahmini(self, mesafe_km: float) -> str:
+        gun_ekle = self.teslim_suresi_gun(mesafe_km)
+        ham_tarih = getattr(self, "_sale_date", None)
+        if ham_tarih is None:
+            ham_tarih = getattr(self, "_date_str", None)
+        if isinstance(ham_tarih, datetime):
+            baslangic = ham_tarih.date()
+        elif isinstance(ham_tarih, date):
+            baslangic = ham_tarih
+        elif isinstance(ham_tarih, str):
+            baslangic = datetime.strptime(ham_tarih[:10], "%Y-%m-%d").date()
+        else:
+            raise ValueError("Gecerli bir satis tarihi bulunamadi.")
+        hedef_tarih = baslangic + timedelta(days=gun_ekle)
+        return hedef_tarih.strftime("%Y-%m-%d")
+
+    def taksit_plani_olustur(
+        self,
+        taksit_sayisi: int,
+        kargo_ucreti: float = 0.0,
+        vergi_orani: float = 0.0,
+    ) -> list[dict[str, float | int]]:
+        if taksit_sayisi <= 0 or taksit_sayisi > 24:
+            raise ValueError("Taksit sayisi 1 ile 24 arasinda olmalidir.")
+        genel_toplam = self.kargolu_ve_vergili_toplam(kargo_ucreti, vergi_orani)
+        taksit_tutari = round(genel_toplam / taksit_sayisi, 2)
+        plan: list[dict[str, float | int]] = []
+        biriken = 0.0
+        for taksit_no in range(1, taksit_sayisi + 1):
+            if taksit_no == taksit_sayisi:
+                tutar = round(genel_toplam - biriken, 2)
+                kalan_bakiye = 0.0
+            else:
+                tutar = taksit_tutari
+                biriken = round(biriken + tutar, 2)
+                kalan_bakiye = round(max(0.0, genel_toplam - biriken), 2)
+            plan.append({
+                "taksit_no": taksit_no,
+                "tutar": tutar,
+                "kalan_bakiye": kalan_bakiye,
+            })
+        return plan
+
+    def odeme_uygunlugu_kontrol(
+        self,
+        butce: float,
+        taksit_sayisi: int = 1,
+        kargo_ucreti: float = 0.0,
+        vergi_orani: float = 0.0,
+    ) -> dict[str, float | bool]:
+        if butce < 0:
+            raise ValueError("Butce negatif olamaz.")
+        plan = self.taksit_plani_olustur(taksit_sayisi, kargo_ucreti, vergi_orani)
+        ilk_taksit = float(plan[0]["tutar"])
+        genel_toplam = self.kargolu_ve_vergili_toplam(kargo_ucreti, vergi_orani)
+        uygun_mu = butce >= ilk_taksit
+        fark = round(butce - ilk_taksit, 2)
+        return {
+            "uygun_mu": uygun_mu,
+            "ilk_taksit": ilk_taksit,
+            "genel_toplam": genel_toplam,
+            "butce": round(float(butce), 2),
+            "fark": fark,
+        }
+
+    def fatura_kalemleri_ozeti(
+        self,
+        kargo_ucreti: float = 0.0,
+        vergi_orani: float = 0.0,
+    ) -> dict[str, float | str]:
+        siparis_no = getattr(self, "_sale_id", getattr(self, "_order_id", ""))
+        musteri_adi = getattr(self, "_buyer_name", getattr(self, "_customer_name", ""))
+        ara_toplam = round(self._amount_kg * self._unit_price, 2)
+        indirim = self.kademeli_indirim_tutari()
+        indirimli = self.indirimli_tutar_hesapla()
+        vergi = self.vergi_tutari_hesapla(vergi_orani)
+        genel_toplam = self.kargolu_ve_vergili_toplam(kargo_ucreti, vergi_orani)
+        return {
+            "siparis_id": siparis_no,
+            "musteri": musteri_adi,
+            "ara_toplam": ara_toplam,
+            "indirim_tutari": indirim,
+            "indirimli_tutar": indirimli,
+            "kargo_ucreti": round(float(kargo_ucreti), 2),
+            "vergi_tutari": vergi,
+            "genel_toplam": genel_toplam,
+        }
+    def sozlesme_durum_kodunu_al(self) -> str:
+        if self._iptal_edilmis_mi():
+            return "IPTAL"
+        if self.siparis_gecerli_mi():
+            return "AKTIF"
+        return "HATALI"
+
+    def altinci_gun_ozet_kartini_olustur(
+        self,
+        mesafe_km: float = 50.0,
+        kargo_ucreti: float = 0.0,
+        vergi_orani: float = 0.0,
+    ) -> str:
+        ozet = self.fatura_kalemleri_ozeti(kargo_ucreti, vergi_orani)
+        durum_kodu = self.sozlesme_durum_kodunu_al()
+        if durum_kodu == "AKTIF":
+            teslim_gun = self.teslim_suresi_gun(mesafe_km)
+            tahmini_tarih = self.teslim_tarihi_tahmini(mesafe_km)
+        else:
+            teslim_gun = 0
+            tahmini_tarih = "-"
+        return (
+            f"Siparis: {ozet['siparis_id']} | Durum: {durum_kodu}\n"
+            f"Musteri: {ozet['musteri']}\n"
+            f"Ara Toplam: {ozet['ara_toplam']:.2f} | Indirim: {ozet['indirim_tutari']:.2f}\n"
+            f"Vergi: {ozet['vergi_tutari']:.2f} | Kargo: {ozet['kargo_ucreti']:.2f}\n"
+            f"Genel Toplam: {ozet['genel_toplam']:.2f}\n"
+            f"Teslimat: {teslim_gun} gun ({tahmini_tarih})"
         )
