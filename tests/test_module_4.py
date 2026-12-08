@@ -263,3 +263,65 @@ def calistir_altinci_gun_testleri():
 
 if __name__ == "__main__":
     calistir_altinci_gun_testleri()
+
+def test_yedinci_gun_siparis_yasi_ve_erken_odeme():
+    siparis = ContractSale("S30", "H30", "Defne", 20.0, 50.0, "2026-12-01")
+    assert siparis.siparis_yas_gun("2026-12-08") == 7
+    assert siparis.siparis_yas_gun("2026-11-25") == 0
+    assert siparis.erken_odeme_indirimi_hesapla(5, oran=0.10) == 82.5
+    assert siparis.erken_odeme_indirimi_hesapla(12, oran=0.10) == 41.25
+    assert siparis.erken_odeme_indirimi_hesapla(20, oran=0.10) == 0.0
+
+
+def test_yedinci_gun_net_tutar_ve_ozet_satiri():
+    siparis = ContractSale("S31", "H31", "Mert", 20.0, 50.0, "2026-12-01")
+    # indirimli_tutar = 825.0, 5. gun %10 erken odeme = 82.5 -> kalan 742.5
+    # %10 vergi = 74.25, kargo = 30.0 -> 846.75
+    net = siparis.net_odenecek_tutar(odeme_gunu=5, erken_odeme_orani=0.10, kargo_ucreti=30.0, vergi_orani=0.10)
+    assert net == 846.75
+
+    satir = siparis.sozlesme_ozet_satiri(kargo_ucreti=25.0, vergi_orani=0.10)
+    assert satir == "[AKTIF] #S31 - Mert | Toplam: 932.50 TL"
+
+    siparis.siparisi_iptal_et()
+    assert siparis.erken_odeme_indirimi_hesapla(3, oran=0.10) == 0.0
+    assert siparis.sozlesme_ozet_satiri(kargo_ucreti=25.0, vergi_orani=0.10).startswith("[IPTAL] #S31")
+
+
+def test_yedinci_gun_hatali_girdiler():
+    siparis = ContractSale("S32", "H32", "Ece", 10.0, 50.0, "2026-12-01")
+    assert_raises(ValueError, siparis.siparis_yas_gun, "hatali-tarih")
+    assert_raises(ValueError, siparis.erken_odeme_indirimi_hesapla, -1)
+    assert_raises(ValueError, siparis.erken_odeme_indirimi_hesapla, 31)
+    assert_raises(ValueError, siparis.erken_odeme_indirimi_hesapla, 5, oran=0.8)
+    assert_raises(ValueError, siparis.net_odenecek_tutar, kargo_ucreti=-10.0)
+
+def test_yedinci_gun_oncelik_ve_erken_kapanis():
+    yuksek_siparis = ContractSale("S33", "H33", "Arda", 60.0, 40.0, "2026-12-01")
+    assert yuksek_siparis.siparis_oncelik_seviyesi() == "YUKSEK"
+    kapanis = yuksek_siparis.erken_kapanis_tutari(odeme_gunu=4, erken_odeme_orani=0.05)
+    assert kapanis > 0.0
+    rapor = yuksek_siparis.yedinci_gun_detay_raporu(odeme_gunu=4, erken_odeme_orani=0.05)
+    assert "Oncelik: YUKSEK" in rapor
+    assert "Erken Kapanis:" in rapor
+
+    orta_siparis = ContractSale("S34", "H34", "Buse", 16.0, 40.0, "2026-12-01")
+    assert orta_siparis.siparis_oncelik_seviyesi() == "ORTA"
+
+    normal_siparis = ContractSale("S35", "H35", "Can", 5.0, 40.0, "2026-12-01")
+    assert normal_siparis.siparis_oncelik_seviyesi() == "NORMAL"
+    normal_siparis.siparisi_iptal_et()
+    assert normal_siparis.siparis_oncelik_seviyesi() == "DUSUK"
+    assert normal_siparis.erken_kapanis_tutari() == 0.0
+
+
+def calistir_yedinci_gun_testleri():
+    calistir_altinci_gun_testleri()
+    test_yedinci_gun_siparis_yasi_ve_erken_odeme()
+    test_yedinci_gun_net_tutar_ve_ozet_satiri()
+    test_yedinci_gun_hatali_girdiler()
+    test_yedinci_gun_oncelik_ve_erken_kapanis()
+    print("7. gun testleri basarili!")
+
+if __name__ == "__main__":
+    calistir_yedinci_gun_testleri()

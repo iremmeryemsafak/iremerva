@@ -469,3 +469,119 @@ class ContractSale(SaleBase):
             f"Genel Toplam: {ozet['genel_toplam']:.2f}\n"
             f"Teslimat: {teslim_gun} gun ({tahmini_tarih})"
         )
+    def siparis_yas_gun(self, referans_tarih: str | date | datetime | None = None) -> int:
+        ham_tarih = getattr(self, "_sale_date", None)
+        if isinstance(ham_tarih, datetime):
+            baslangic = ham_tarih.date()
+        elif isinstance(ham_tarih, date):
+            baslangic = ham_tarih
+        elif isinstance(ham_tarih, str) and ham_tarih.strip():
+            try:
+                baslangic = datetime.strptime(ham_tarih.strip()[:10], "%Y-%m-%d").date()
+            except ValueError as exc:
+                raise ValueError("Gecersiz siparis tarihi formati.") from exc
+        else:
+            raise ValueError("Gecerli bir siparis tarihi bulunamadi.")
+
+        if referans_tarih is None:
+            hedef = date.today()
+        elif isinstance(referans_tarih, datetime):
+            hedef = referans_tarih.date()
+        elif isinstance(referans_tarih, date):
+            hedef = referans_tarih
+        elif isinstance(referans_tarih, str) and referans_tarih.strip():
+            try:
+                hedef = datetime.strptime(referans_tarih.strip()[:10], "%Y-%m-%d").date()
+            except ValueError as exc:
+                raise ValueError("Gecersiz referans tarih formati.") from exc
+        else:
+            raise ValueError("Gecersiz referans tarih.")
+
+        return max(0, (hedef - baslangic).days)
+
+    def erken_odeme_indirimi_hesapla(self, odeme_gunu: int, oran: float = 0.05) -> float:
+        if odeme_gunu < 0 or odeme_gunu > 30:
+            raise ValueError("Odeme gunu 0 ile 30 arasinda olmalidir.")
+        if oran < 0 or oran > 0.5:
+            raise ValueError("Erken odeme orani 0.0 ile 0.5 arasinda olmalidir.")
+        if self._iptal_edilmis_mi() or not self.siparis_gecerli_mi():
+            return 0.0
+        if odeme_gunu <= 7:
+            etkin_oran = oran
+        elif odeme_gunu <= 15:
+            etkin_oran = round(oran * 0.5, 4)
+        else:
+            etkin_oran = 0.0
+        baz_tutar = self.indirimli_tutar_hesapla()
+        return round(baz_tutar * etkin_oran, 2)
+
+    def net_odenecek_tutar(
+        self,
+        odeme_gunu: int = 0,
+        erken_odeme_orani: float = 0.05,
+        kargo_ucreti: float = 0.0,
+        vergi_orani: float = 0.0,
+    ) -> float:
+        if kargo_ucreti < 0:
+            raise ValueError("Kargo ucreti negatif olamaz.")
+        erken_indirim = self.erken_odeme_indirimi_hesapla(odeme_gunu, erken_odeme_orani)
+        indirimli_sonrasi = max(0.0, round(self.indirimli_tutar_hesapla() - erken_indirim, 2))
+        if vergi_orani < 0 or vergi_orani > 1:
+            raise ValueError("Vergi orani 0.0 ile 1.0 arasinda olmalidir.")
+        vergi = round(indirimli_sonrasi * vergi_orani, 2)
+        return round(indirimli_sonrasi + vergi + float(kargo_ucreti), 2)
+
+    def sozlesme_ozet_satiri(self, kargo_ucreti: float = 0.0, vergi_orani: float = 0.0) -> str:
+        siparis_no = getattr(self, "_sale_id", getattr(self, "_order_id", ""))
+        musteri_adi = getattr(self, "_buyer_name", getattr(self, "_customer_name", ""))
+        durum_kodu = self.sozlesme_durum_kodunu_al()
+        genel_toplam = self.kargolu_ve_vergili_toplam(kargo_ucreti, vergi_orani)
+        return f"[{durum_kodu}] #{siparis_no} - {musteri_adi} | Toplam: {genel_toplam:.2f} TL"
+    def erken_kapanis_tutari(
+        self,
+        odeme_gunu: int = 0,
+        erken_odeme_orani: float = 0.05,
+        kargo_ucreti: float = 0.0,
+        vergi_orani: float = 0.0,
+    ) -> float:
+        net_tutar = self.net_odenecek_tutar(
+            odeme_gunu=odeme_gunu,
+            erken_odeme_orani=erken_odeme_orani,
+            kargo_ucreti=kargo_ucreti,
+            vergi_orani=vergi_orani,
+        )
+        if self._iptal_edilmis_mi():
+            return 0.0
+        if odeme_gunu <= 7:
+            ek_indirim = round(net_tutar * 0.02, 2)
+        else:
+            ek_indirim = 0.0
+        return round(max(0.0, net_tutar - ek_indirim), 2)
+
+    def siparis_oncelik_seviyesi(self, kargo_ucreti: float = 0.0, vergi_orani: float = 0.0) -> str:
+        durum_kodu = self.sozlesme_durum_kodunu_al()
+        if durum_kodu != "AKTIF":
+            return "DUSUK"
+        genel_toplam = self.kargolu_ve_vergili_toplam(kargo_ucreti, vergi_orani)
+        if genel_toplam >= 1500.0 or self._amount_kg >= 50.0:
+            return "YUKSEK"
+        if genel_toplam >= 500.0 or self._amount_kg >= 15.0:
+            return "ORTA"
+        return "NORMAL"
+
+    def yedinci_gun_detay_raporu(
+        self,
+        odeme_gunu: int = 0,
+        erken_odeme_orani: float = 0.05,
+        kargo_ucreti: float = 0.0,
+        vergi_orani: float = 0.0,
+    ) -> str:
+        ozet_satir = self.sozlesme_ozet_satiri(kargo_ucreti, vergi_orani)
+        oncelik = self.siparis_oncelik_seviyesi(kargo_ucreti, vergi_orani)
+        kapanis = self.erken_kapanis_tutari(
+            odeme_gunu=odeme_gunu,
+            erken_odeme_orani=erken_odeme_orani,
+            kargo_ucreti=kargo_ucreti,
+            vergi_orani=vergi_orani,
+        )
+        return f"{ozet_satir} | Oncelik: {oncelik} | Erken Kapanis: {kapanis:.2f} TL"
