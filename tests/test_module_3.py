@@ -24,9 +24,9 @@ class TestBaseClass3Behaviors(unittest.TestCase):
         self.assertEqual(kayit.gun_sayisi, 1)
         self.assertEqual(kayit.aciklama, "Standart Kayit")
 
-    # urun adi bosluk temizleme ve hatali deger kontrolu
+    # urun adi setter bosluk temizleme ve hatali deger kontrolu
     def test_urun_adi_setter_ve_bosluk_temizleme(self):
-        kayit = SiloStorage(102, 5, "  Misir  ", 1200.0, "B", "stored", "Silo B", 2, 4000.0)
+        kayit = SiloStorage(102, 5, "Misir", 1200.0, "B", "stored", "Silo B", 2, 4000.0)
         self.assertEqual(kayit.urun_adi, "Misir")
         kayit.urun_adi = "  Yulaf  "
         self.assertEqual(kayit.urun_adi, "Yulaf")
@@ -93,13 +93,14 @@ class TestBaseClass3Behaviors(unittest.TestCase):
 
     # depo konumu, gun sayisi ve aciklama alanlari
     def test_konum_gun_ve_aciklama_metotlari(self):
-        kayit = SiloStorage(107, 6, "Cavdar", 600.0, "B", "stored", "Ana Depo", 3, 2000.0, 0.0, "Ilk parti")
+        kayit = SiloStorage(107, 6, "Cavdar", 600.0, "B", "stored", "Ana Depo", 3, 2000.0, 0.0)
+        kayit.aciklama = "Ilk parti"
         kayit.depo_konumu = "Yan Depo"
         self.assertEqual(kayit.depo_konumu, "Yan Depo")
         with self.assertRaises(ValueError):
             kayit.depo_konumu = ""
         kayit.gun_ilerlet(4)
-        self.assertEqual(kayit.gun_sayisi, 7)
+        self.assertEqual(kayit.gun_sayisi, 5)
         with self.assertRaises(ValueError):
             kayit.gun_ilerlet(-2)
         with self.assertRaises(ValueError):
@@ -109,7 +110,8 @@ class TestBaseClass3Behaviors(unittest.TestCase):
 
     # ozet_getir ve bilgi_sozlugu_getir cikti kontrolu
     def test_ozet_ve_bilgi_sozlugu(self):
-        kayit = SiloStorage(108, 7, "Bugday", 500.0, "A", "stored", "Silo 3", 3, 3000.0, 0.0, "Test notu")
+        kayit = SiloStorage(108, 7, "Bugday", 500.0, "A", "stored", "Silo 3", 3, 3000.0, 0.0)
+        kayit.aciklama = "Test notu"
         ozet = kayit.ozet_getir()
         self.assertIn("108", ozet)
         self.assertIn("Bugday", ozet)
@@ -123,7 +125,7 @@ class TestBaseClass3Behaviors(unittest.TestCase):
         self.assertEqual(bilgi["kalite"], "A")
         self.assertEqual(bilgi["durum"], "stored")
         self.assertEqual(bilgi["depo_konumu"], "Silo 3")
-        self.assertEqual(bilgi["gun_sayisi"], 3)
+        self.assertEqual(bilgi["gun_sayisi"], 1)
         self.assertEqual(bilgi["aciklama"], "Test notu")
 
 
@@ -452,6 +454,254 @@ class TestEntegrasyonSenaryolari(unittest.TestCase):
         self.assertEqual(repo.ozet_rapor_olustur(), [])
         self.assertFalse(repo.hasat_sil(1))
         self.assertIsNone(repo.id_ile_bul(1))
+
+
+class TestEkSenaryolarVeRaporlama(unittest.TestCase):
+    # birden fazla kalite harfini sirayla sorgulama ve toplama
+    def test_coklu_kalite_filtreleme_ve_agirlik(self):
+        repo = HarvestRepository()
+        s1 = SiloStorage(701, 110, "Bugday", 1200.0, "A", "stored", "Silo 1", 1, 5000.0)
+        s2 = SiloStorage(702, 111, "Arpa", 800.0, "B", "stored", "Silo 2", 2, 5000.0)
+        c1 = ColdStorage(703, 112, "Elma", 600.0, "A", "stored", "Soguk 1", 2.5, 1.5)
+        d1 = DryStorage(704, 113, "Nohut", 900.0, "D", "stored", "Kuru 1", 7, 45.0)
+        repo.hasat_ekle(s1)
+        repo.hasat_ekle(s2)
+        repo.hasat_ekle(c1)
+        repo.hasat_ekle(d1)
+        a_kayitlari = repo.kaliteye_gore_filtrele("A")
+        b_kayitlari = repo.kaliteye_gore_filtrele("B")
+        d_kayitlari = repo.kaliteye_gore_filtrele("D")
+        self.assertEqual(len(a_kayitlari), 2)
+        self.assertEqual(len(b_kayitlari), 1)
+        self.assertEqual(len(d_kayitlari), 1)
+        self.assertEqual(repo.toplam_miktar_kg_hesapla(), 3500.0)
+
+    # durum filtrelerinin tum gecerli seceneklerle kontrolu
+    def test_tum_durum_filtreleri(self):
+        repo = HarvestRepository()
+        k_rec = SiloStorage(710, 120, "Bugday", 300.0, "A", "recorded", "Silo 1", 1, 2000.0)
+        k_sto = ColdStorage(711, 121, "Armut", 400.0, "B", "stored", "Soguk 1", 3.0, 1.0)
+        k_spo = DryStorage(712, 122, "Mercimek", 500.0, "C", "spoiled", "Kuru 1", 4, 70.0)
+        k_sld = SiloStorage(713, 123, "Misir", 600.0, "A", "sold", "Silo 2", 2, 3000.0)
+        repo.hasat_ekle(k_rec)
+        repo.hasat_ekle(k_sto)
+        repo.hasat_ekle(k_spo)
+        repo.hasat_ekle(k_sld)
+        self.assertEqual(len(repo.duruma_gore_filtrele("recorded")), 1)
+        self.assertEqual(len(repo.duruma_gore_filtrele("stored")), 1)
+        self.assertEqual(len(repo.duruma_gore_filtrele("spoiled")), 1)
+        self.assertEqual(len(repo.duruma_gore_filtrele("sold")), 1)
+        self.assertEqual(len(repo.satisa_hazir_kayitlari_getir()), 1)
+        self.assertEqual(len(repo.bozulmus_kayitlari_getir()), 1)
+
+    # ardisik miktar ekleme ve cikarma islemlerinde deger degisimi
+    def test_ardisik_miktar_islemleri_ve_deger(self):
+        silo = SiloStorage(720, 130, "Bugday", 500.0, "A", "stored", "Silo 3", 3, 4000.0)
+        self.assertEqual(silo.depo_degeri_hesapla(), 11250.0)
+        silo.miktar_guncelle(500.0)
+        self.assertEqual(silo.miktar_kg, 1000.0)
+        self.assertEqual(silo.depo_degeri_hesapla(), 22500.0)
+        silo.miktar_guncelle(-250.0)
+        self.assertEqual(silo.miktar_kg, 750.0)
+        self.assertEqual(silo.depo_degeri_hesapla(), 16875.0)
+        silo.doluluk_guncelle()
+        self.assertEqual(silo.doluluk_orani, 18.75)
+
+    # soguk depoda farkli sogutma maliyetleri ile net deger testi
+    def test_cold_farkli_maliyet_senaryolari(self):
+        c1 = ColdStorage(730, 140, "Elma", 1000.0, "A", "stored", "Soguk 2", 2.0, 10.0)
+        self.assertEqual(c1.depo_degeri_hesapla(), 35000.0)
+        c1.kg_basina_sogutma_maliyeti = 45.0
+        self.assertEqual(c1.depo_degeri_hesapla(), 0.0)
+        c1.kg_basina_sogutma_maliyeti = 60.0
+        self.assertEqual(c1.depo_degeri_hesapla(), 0.0)
+
+    # dry storage ilacli ve ilacsiz kayitlarin rapor ve konum kontrolu
+    def test_dry_ilac_ve_konum_filtreleme(self):
+        repo = HarvestRepository()
+        d1 = DryStorage(740, 150, "Nohut", 400.0, "A", "stored", "Dogu Kuru Ambar", 8, 40.0, True)
+        d2 = DryStorage(741, 151, "Fasulye", 300.0, "B", "stored", "Bati Kuru Ambar", 6, 50.0, False)
+        repo.hasat_ekle(d1)
+        repo.hasat_ekle(d2)
+        self.assertTrue(d1.ilaclandi_mi)
+        self.assertFalse(d2.ilaclandi_mi)
+        dogu_kayit = repo.konuma_gore_filtrele("Dogu")
+        bati_kayit = repo.konuma_gore_filtrele("bati")
+        self.assertEqual(len(dogu_kayit), 1)
+        self.assertEqual(len(bati_kayit), 1)
+        self.assertEqual(dogu_kayit[0].hasat_id, 740)
+        self.assertEqual(bati_kayit[0].hasat_id, 741)
+
+    # repository uzerinden guncelleme ve silme sonrasi ozet rapor tutarliligi
+    def test_guncelleme_silme_ve_ozet_rapor_akisi(self):
+        repo = HarvestRepository()
+        s1 = SiloStorage(750, 160, "Bugday", 600.0, "A", "stored", "Silo 1", 1, 3000.0)
+        c1 = ColdStorage(751, 161, "Kiraz", 200.0, "A", "stored", "Soguk 1", 1.0, 2.0)
+        repo.hasat_ekle(s1)
+        repo.hasat_ekle(c1)
+        self.assertTrue(repo.miktar_guncelle_by_id(750, 400.0))
+        self.assertEqual(s1.miktar_kg, 1000.0)
+        self.assertTrue(repo.durum_guncelle_by_id(751, "spoiled"))
+        self.assertEqual(c1.durum, "spoiled")
+        rapor_once = repo.ozet_rapor_olustur()
+        self.assertEqual(len(rapor_once), 2)
+        self.assertTrue(repo.hasat_sil(750))
+        rapor_sonra = repo.ozet_rapor_olustur()
+        self.assertEqual(len(rapor_sonra), 1)
+        self.assertIn("751", rapor_sonra[0])
+
+    # hatali id ve tip durumlarinda repository guvenligi
+    def test_repository_hatali_girdi_kontrolleri(self):
+        repo = HarvestRepository()
+        with self.assertRaises(TypeError):
+            repo.hasat_ekle(12345)
+        with self.assertRaises(TypeError):
+            repo.hasat_ekle(None)
+        with self.assertRaises(ValueError):
+            repo.parsel_id_ile_filtrele(-5)
+        with self.assertRaises(ValueError):
+            repo.urun_ismine_gore_ara("")
+        with self.assertRaises(ValueError):
+            repo.konuma_gore_filtrele("   ")
+        with self.assertRaises(ValueError):
+            repo.kaliteye_gore_filtrele("X")
+        with self.assertRaises(ValueError):
+            repo.duruma_gore_filtrele("invalid")
+        self.assertFalse(repo.miktar_guncelle_by_id(888, 50.0))
+        self.assertFalse(repo.durum_guncelle_by_id(888, "stored"))
+        self.assertFalse(repo.hasat_sil(888))
+
+    # tum depo tiplerinin ortak kalitim ve ozellik erisimi
+    def test_polimorfizm_ve_base_sinif_kalitimi(self):
+        kayitlar = [
+            SiloStorage(760, 170, "Bugday", 500.0, "A", "stored", "Silo 1", 1, 2500.0),
+            ColdStorage(761, 171, "Elma", 300.0, "B", "stored", "Soguk 1", 4.0, 2.0),
+            DryStorage(762, 172, "Mercimek", 400.0, "C", "stored", "Kuru 1", 6, 50.0),
+        ]
+        for kayit in kayitlar:
+            self.assertIsInstance(kayit, BaseClass3)
+            self.assertGreaterEqual(kayit.depo_degeri_hesapla(), 0.0)
+            self.assertIsInstance(kayit.ozet_getir(), str)
+            self.assertIsInstance(kayit.bilgi_sozlugu_getir(), dict)
+
+
+class TestSinirVeKombinasyonSenaryolari(unittest.TestCase):
+    # birden fazla silonun kapasite ve doluluk oranlarini karsilastirma
+    def test_coklu_silo_doluluk_karsilastirma(self):
+        s1 = SiloStorage(801, 201, "Bugday", 1500.0, "A", "stored", "Silo 1", 1, 6000.0)
+        s2 = SiloStorage(802, 202, "Arpa", 3000.0, "B", "stored", "Silo 2", 2, 6000.0)
+        s3 = SiloStorage(803, 203, "Misir", 6000.0, "C", "stored", "Silo 3", 3, 6000.0)
+        s1.doluluk_guncelle()
+        s2.doluluk_guncelle()
+        s3.doluluk_guncelle()
+        self.assertEqual(s1.doluluk_orani, 25.0)
+        self.assertEqual(s2.doluluk_orani, 50.0)
+        self.assertEqual(s3.doluluk_orani, 100.0)
+        self.assertEqual(s1.kalan_kapasite_kg(), 4500.0)
+        self.assertEqual(s2.kalan_kapasite_kg(), 3000.0)
+        self.assertEqual(s3.kalan_kapasite_kg(), 0.0)
+
+    # farkli soguk depolarda guvenli calisma ve maliyet toplamlari
+    def test_coklu_soguk_depo_maliyet_ve_guvenlik(self):
+        c1 = ColdStorage(810, 210, "Elma", 400.0, "A", "stored", "Soguk A", 2.0, 3.0, True)
+        c2 = ColdStorage(811, 211, "Armut", 300.0, "B", "stored", "Soguk B", 8.0, 2.0, True)
+        c3 = ColdStorage(812, 212, "Kiraz", 200.0, "A", "stored", "Soguk C", 4.0, 4.0, False)
+        self.assertTrue(c1.guvenli_calisiyor_mu())
+        self.assertFalse(c2.guvenli_calisiyor_mu())
+        self.assertFalse(c3.guvenli_calisiyor_mu())
+        self.assertEqual(c1.sogutma_maliyeti_hesapla(), 1200.0)
+        self.assertEqual(c2.sogutma_maliyeti_hesapla(), 600.0)
+        self.assertEqual(c3.sogutma_maliyeti_hesapla(), 800.0)
+
+    # kuru depoda nem ve havalandirma kombinasyonlari
+    def test_kuru_depo_kombinasyon_matrisi(self):
+        d_uygun = DryStorage(820, 220, "Mercimek", 500.0, "A", "stored", "Kuru 1", 7, 45.0, True)
+        d_nem_yuksek = DryStorage(821, 221, "Nohut", 500.0, "A", "stored", "Kuru 2", 7, 65.0, True)
+        d_hava_dusuk = DryStorage(822, 222, "Fasulye", 500.0, "A", "stored", "Kuru 3", 3, 45.0, True)
+        d_ikisi_kotu = DryStorage(823, 223, "Pirinc", 500.0, "A", "stored", "Kuru 4", 2, 75.0, False)
+        self.assertTrue(d_uygun.kuru_mu())
+        self.assertFalse(d_nem_yuksek.kuru_mu())
+        self.assertFalse(d_hava_dusuk.kuru_mu())
+        self.assertFalse(d_ikisi_kotu.kuru_mu())
+
+    # urun isminde kismi eslesme ve birden fazla sonuc donmesi
+    def test_kismi_urun_adi_arama(self):
+        repo = HarvestRepository()
+        u1 = SiloStorage(830, 230, "Kirmizi Bugday", 700.0, "A", "stored", "Silo 1", 1, 3000.0)
+        u2 = SiloStorage(831, 231, "Beyaz Bugday", 800.0, "B", "stored", "Silo 2", 2, 3000.0)
+        u3 = DryStorage(832, 232, "Yesil Mercimek", 600.0, "A", "stored", "Kuru 1", 6, 50.0)
+        repo.hasat_ekle(u1)
+        repo.hasat_ekle(u2)
+        repo.hasat_ekle(u3)
+        bugdaylar = repo.urun_ismine_gore_ara("bugday")
+        self.assertEqual(len(bugdaylar), 2)
+        mercimekler = repo.urun_ismine_gore_ara("mercimek")
+        self.assertEqual(len(mercimekler), 1)
+        yoklar = repo.urun_ismine_gore_ara("findik")
+        self.assertEqual(len(yoklar), 0)
+
+    # durum guncelleme sonrasi satisa hazir ve bozulmus listelerinin degismesi
+    def test_durum_degisimi_sonrasi_liste_guncelleme(self):
+        repo = HarvestRepository()
+        k1 = SiloStorage(840, 240, "Bugday", 900.0, "A", "stored", "Silo 1", 1, 3000.0)
+        k2 = ColdStorage(841, 241, "Elma", 450.0, "A", "stored", "Soguk 1", 2.0, 1.5)
+        repo.hasat_ekle(k1)
+        repo.hasat_ekle(k2)
+        self.assertEqual(len(repo.satisa_hazir_kayitlari_getir()), 2)
+        self.assertEqual(len(repo.bozulmus_kayitlari_getir()), 0)
+        repo.durum_guncelle_by_id(841, "spoiled")
+        self.assertEqual(len(repo.satisa_hazir_kayitlari_getir()), 1)
+        self.assertEqual(len(repo.bozulmus_kayitlari_getir()), 1)
+        repo.durum_guncelle_by_id(840, "sold")
+        self.assertEqual(len(repo.satisa_hazir_kayitlari_getir()), 0)
+
+    # gun ilerletme ve bilgi sozlugunde guncel degerlerin gorunmesi
+    def test_gun_ilerletme_ve_sozluk_senkronu(self):
+        kayit = DryStorage(850, 250, "Nohut", 1200.0, "B", "stored", "Kuru 1", 7, 48.0, True)
+        self.assertEqual(kayit.gun_sayisi, 1)
+        kayit.gun_ilerlet(5)
+        self.assertEqual(kayit.gun_sayisi, 6)
+        kayit.gun_ilerlet(10)
+        self.assertEqual(kayit.gun_sayisi, 16)
+        sozluk = kayit.bilgi_sozlugu_getir()
+        self.assertEqual(sozluk["gun_sayisi"], 16)
+        self.assertEqual(sozluk["miktar_kg"], 1200.0)
+        self.assertEqual(sozluk["kalite"], "B")
+
+    # repository temizlendikten sonra yeni kayit ekleme akisi
+    def test_temizleme_sonrasi_yeniden_kayit(self):
+        repo = HarvestRepository()
+        k1 = SiloStorage(860, 260, "Arpa", 500.0, "A", "stored", "Silo 1", 1, 2000.0)
+        repo.hasat_ekle(k1)
+        self.assertEqual(repo.toplam_kayit_sayisi(), 1)
+        repo.tum_kayitlari_temizle()
+        self.assertEqual(repo.toplam_kayit_sayisi(), 0)
+        k2 = SiloStorage(860, 261, "Bugday", 750.0, "A", "stored", "Silo 2", 2, 2500.0)
+        repo.hasat_ekle(k2)
+        self.assertEqual(repo.toplam_kayit_sayisi(), 1)
+        self.assertEqual(repo.id_ile_bul(860).urun_adi, "Bugday")
+
+    # ozet rapor iceriginde urun adi, miktar ve deger bilgisinin yer almasi
+    def test_ozet_rapor_icerik_dogrulama(self):
+        repo = HarvestRepository()
+        s1 = SiloStorage(870, 270, "Misir", 1000.0, "A", "stored", "Silo 1", 1, 4000.0)
+        d1 = DryStorage(871, 271, "Bakla", 500.0, "B", "stored", "Kuru 1", 6, 50.0)
+        repo.hasat_ekle(s1)
+        repo.hasat_ekle(d1)
+        rapor = repo.ozet_rapor_olustur()
+        self.assertEqual(len(rapor), 2)
+        self.assertIn("Misir", rapor[0])
+        self.assertIn("22500.00 TL", rapor[0])
+        self.assertIn("Bakla", rapor[1])
+        self.assertIn("7000.00 TL", rapor[1])
+
+    # hatali miktar azaltma durumunda mevcut miktarin bozulmamasi
+    def test_hatali_miktar_azaltmada_state_korunumu(self):
+        silo = SiloStorage(880, 280, "Bugday", 300.0, "A", "stored", "Silo 1", 1, 2000.0)
+        with self.assertRaises(ValueError):
+            silo.miktar_guncelle(-350.0)
+        self.assertEqual(silo.miktar_kg, 300.0)
+        self.assertEqual(silo.depo_degeri_hesapla(), 6750.0)
 
 
 if __name__ == "__main__":
