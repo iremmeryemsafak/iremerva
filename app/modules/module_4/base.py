@@ -1,247 +1,186 @@
 from abc import ABC, abstractmethod
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 
-class SaleBase(ABC):
-    """Satis kayitlari icin soyut temel sinif."""
-
-    VALID_STATUSES = ("offered", "confirmed", "delivered", "cancelled", "completed")
+class SatisTemeli(ABC):
+    GECERLI_DURUMLAR = ("offered", "confirmed", "delivered", "cancelled")
 
     def __init__(
         self,
-        sale_id: str,
-        harvest_id: str,
-        buyer_name: str,
-        amount_kg: float,
-        unit_price: float,
-        sale_date: date | datetime | str,
-        status: str = "offered",
+        satis_id: str,
+        hasat_id: str,
+        alici_adi: str,
+        miktar_kg: float,
+        birim_fiyat: float,
+        satis_tarihi: date | datetime | str,
+        durum: str = "offered",
     ) -> None:
-        self._sale_id = ""
-        self._harvest_id = ""
-        self._buyer_name = ""
-        self._amount_kg = 0.0
-        self._unit_price = 0.0
-        self._sale_date = date.today()
-        self._status = "offered"
-        self.sale_id = sale_id
-        self.harvest_id = harvest_id
-        self.buyer_name = buyer_name
-        self.amount_kg = amount_kg
-        self.unit_price = unit_price
-        self.sale_date = sale_date
-        self.status = status
+        self._satis_id = ""
+        self._hasat_id = ""
+        self._alici_adi = ""
+        self._miktar_kg = 0.0
+        self._birim_fiyat = 0.0
+        self._satis_tarihi = date.today()
+        self._durum = "offered"
+        self.satis_id = satis_id
+        self.hasat_id = hasat_id
+        self.alici_adi = alici_adi
+        self.miktar_kg = miktar_kg
+        self.birim_fiyat = birim_fiyat
+        self.satis_tarihi = satis_tarihi
+        self.durum = durum
 
     @staticmethod
-    def parse_sale_date(value: date | datetime | str) -> date:
-        if isinstance(value, datetime):
-            return value.date()
-        if isinstance(value, date):
-            return value
-        if isinstance(value, str) and value.strip():
-            return datetime.strptime(value.strip()[:10], "%Y-%m-%d").date()
+    def tarih_cozumle(tarih_degeri: date | datetime | str) -> date:
+        if isinstance(tarih_degeri, datetime):
+            return tarih_degeri.date()
+        if isinstance(tarih_degeri, date):
+            return tarih_degeri
+        if isinstance(tarih_degeri, str) and tarih_degeri.strip():
+            return datetime.strptime(tarih_degeri.strip()[:10], "%Y-%m-%d").date()
         raise ValueError("Gecersiz satis tarihi.")
 
-    @property
-    def sale_id(self) -> str:
-        return self._sale_id
+    @classmethod
+    def gecerli_durumlari_getir(cls) -> tuple[str, ...]:
+        return cls.GECERLI_DURUMLAR
 
-    @sale_id.setter
-    def sale_id(self, value: str) -> None:
-        if not isinstance(value, str) or not value.strip():
+    @staticmethod
+    def esik_indirimi_uygula(tutar: float, esik_degeri: float = 2000.0, indirim_orani: float = 0.05) -> float:
+        if isinstance(tutar, bool) or not isinstance(tutar, (int, float)) or tutar < 0:
+            raise ValueError("Tutar negatif olamaz.")
+        if isinstance(esik_degeri, bool) or not isinstance(esik_degeri, (int, float)) or esik_degeri <= 0:
+            raise ValueError("Esik degeri sifirdan buyuk olmalidir.")
+        if isinstance(indirim_orani, bool) or not isinstance(indirim_orani, (int, float)) or not (0.0 <= indirim_orani < 1.0):
+            raise ValueError("Indirim orani 0 ile 1 arasinda olmalidir.")
+        if tutar > esik_degeri:
+            return round(tutar * (1.0 - indirim_orani), 2)
+        return round(float(tutar), 2)
+
+    @property
+    def satis_id(self) -> str:
+        return self._satis_id
+
+    @satis_id.setter
+    def satis_id(self, deger: str) -> None:
+        if not isinstance(deger, str) or not deger.strip():
             raise ValueError("Satis kimligi bos olamaz.")
-        self._sale_id = value.strip()
+        self._satis_id = deger.strip()
 
     @property
-    def harvest_id(self) -> str:
-        return self._harvest_id
+    def hasat_id(self) -> str:
+        return self._hasat_id
 
-    @harvest_id.setter
-    def harvest_id(self, value: str) -> None:
-        if not isinstance(value, str) or not value.strip():
+    @hasat_id.setter
+    def hasat_id(self, deger: str) -> None:
+        if not isinstance(deger, str) or not deger.strip():
             raise ValueError("Hasat kimligi bos olamaz.")
-        self._harvest_id = value.strip()
+        self._hasat_id = deger.strip()
 
     @property
-    def buyer_name(self) -> str:
-        return self._buyer_name
+    def alici_adi(self) -> str:
+        return self._alici_adi
 
-    @buyer_name.setter
-    def buyer_name(self, value: str) -> None:
-        if not isinstance(value, str) or not value.strip():
+    @alici_adi.setter
+    def alici_adi(self, deger: str) -> None:
+        if not isinstance(deger, str) or not deger.strip():
             raise ValueError("Alici adi bos olamaz.")
-        self._buyer_name = value.strip()
+        self._alici_adi = deger.strip()
 
     @property
-    def amount_kg(self) -> float:
-        return self._amount_kg
+    def miktar_kg(self) -> float:
+        return self._miktar_kg
 
-    @amount_kg.setter
-    def amount_kg(self, value: float) -> None:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+    @miktar_kg.setter
+    def miktar_kg(self, deger: float) -> None:
+        if isinstance(deger, bool) or not isinstance(deger, (int, float)) or deger <= 0:
             raise ValueError("Satis miktari sifirdan buyuk olmalidir.")
-        self._amount_kg = float(value)
+        self._miktar_kg = float(deger)
 
     @property
-    def unit_price(self) -> float:
-        return self._unit_price
+    def birim_fiyat(self) -> float:
+        return self._birim_fiyat
 
-    @unit_price.setter
-    def unit_price(self, value: float) -> None:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+    @birim_fiyat.setter
+    def birim_fiyat(self, deger: float) -> None:
+        if isinstance(deger, bool) or not isinstance(deger, (int, float)) or deger <= 0:
             raise ValueError("Birim fiyat sifirdan buyuk olmalidir.")
-        self._unit_price = float(value)
+        self._birim_fiyat = float(deger)
 
     @property
-    def sale_date(self) -> date:
-        return self._sale_date
+    def satis_tarihi(self) -> date:
+        return self._satis_tarihi
 
-    @sale_date.setter
-    def sale_date(self, value: date | datetime | str) -> None:
-        self._sale_date = self.parse_sale_date(value)
+    @satis_tarihi.setter
+    def satis_tarihi(self, deger: date | datetime | str) -> None:
+        self._satis_tarihi = self.tarih_cozumle(deger)
 
     @property
-    def status(self) -> str:
-        return self._status
+    def durum(self) -> str:
+        return self._durum
 
-    @status.setter
-    def status(self, value: str) -> None:
-        if value not in self.VALID_STATUSES:
-            raise ValueError(f"Gecersiz satis durumu: {value}")
-        self._status = value
+    @durum.setter
+    def durum(self, deger: str) -> None:
+        if deger not in self.GECERLI_DURUMLAR:
+            raise ValueError(f"Gecersiz satis durumu: {deger}")
+        self._durum = deger
+
+    def ham_tutar_hesapla(self) -> float:
+        return round(self._miktar_kg * self._birim_fiyat, 2)
+
+    def satisi_onayla(self) -> None:
+        if self._durum == "cancelled":
+            raise ValueError("Iptal edilmis satis onaylanamaz.")
+        if self._durum == "delivered":
+            raise ValueError("Teslim edilmis satis tekrar onaylanamaz.")
+        self._durum = "confirmed"
+
+    def satisi_teslim_et(self) -> None:
+        if self._durum == "cancelled":
+            raise ValueError("Iptal edilmis satis teslim edilemez.")
+        if self._durum == "delivered":
+            raise ValueError("Satis zaten teslim edilmis.")
+        self._durum = "delivered"
+
+    def satisi_iptal_et(self) -> None:
+        if self._durum == "delivered":
+            raise ValueError("Teslim edilmis satis iptal edilemez.")
+        self._durum = "cancelled"
+
+    def teslim_edildi_mi(self) -> bool:
+        return self._durum == "delivered"
+
+    def iptal_edildi_mi(self) -> bool:
+        return self._durum == "cancelled"
+
+    def onaylandi_mi(self) -> bool:
+        return self._durum == "confirmed"
+
+    def teklif_mi(self) -> bool:
+        return self._durum == "offered"
+
+    def kilogram_basina_gelir(self) -> float:
+        return round(self.toplam_tutar_hesapla() / self._miktar_kg, 2)
+
+    def sozluge_cevir(self) -> dict[str, object]:
+        return {
+            "satis_id": self._satis_id,
+            "hasat_id": self._hasat_id,
+            "alici_adi": self._alici_adi,
+            "miktar_kg": self._miktar_kg,
+            "birim_fiyat": self._birim_fiyat,
+            "satis_tarihi": self._satis_tarihi.isoformat(),
+            "durum": self._durum,
+            "ham_tutar": self.ham_tutar_hesapla(),
+            "toplam_tutar": self.toplam_tutar_hesapla(),
+        }
 
     @abstractmethod
-    def calculate_total(self) -> float:
+    def toplam_tutar_hesapla(self) -> float:
         pass
 
     @abstractmethod
-    def summary(self) -> str:
+    def ozet_bilgi(self) -> str:
         pass
-
-    def base_amount(self) -> float:
-        return round(self._amount_kg * self._unit_price, 2)
 
     def __str__(self) -> str:
-        return f"[{self._sale_id}] {self._buyer_name} - {self._amount_kg} kg ({self._status})"
-
-    def validate_positive_values(self) -> None:
-        if self._amount_kg <= 0:
-            raise ValueError("Miktar (kg) sifirdan buyuk olmalidir.")
-        if self._unit_price <= 0:
-            raise ValueError("Birim fiyat sifirdan buyuk olmalidir.")
-
-    def mark_completed(self) -> None:
-        if self._status == "cancelled":
-            raise ValueError("Iptal edilmis satis tamamlanamaz.")
-        self._status = "completed"
-
-    def cancel_sale(self) -> None:
-        if self._status == "completed":
-            raise ValueError("Tamamlanmis satis iptal edilemez.")
-        self._status = "cancelled"
-
-    def is_completed(self) -> bool:
-        return self._status == "completed"
-
-    def is_cancelled(self) -> bool:
-        return self._status == "cancelled"
-
-    def validate_buyer_name(self) -> None:
-        if not self._buyer_name or not self._buyer_name.strip():
-            raise ValueError("Alici adi bos olamaz.")
-
-    def validate_sale_date(self) -> None:
-        if not isinstance(self._sale_date, date):
-            raise ValueError("Satis tarihi gecersiz.")
-
-    def can_modify(self) -> bool:
-        return not self.is_completed() and not self.is_cancelled()
-
-    def update_amount(self, new_amount_kg: float) -> None:
-        if not self.can_modify():
-            raise ValueError("Tamamlanmis veya iptal edilmis satisin miktari degistirilemez.")
-        self.amount_kg = new_amount_kg
-
-    def update_buyer_name(self, new_name: str) -> str:
-        if not self.can_modify():
-            raise ValueError("Tamamlanmis veya iptal edilmis satisin alicisi degistirilemez.")
-        self.buyer_name = new_name
-        return self._buyer_name
-
-    def status_label(self) -> str:
-        labels = {
-            "offered": "Teklif Verildi",
-            "confirmed": "Onaylandi",
-            "delivered": "Teslim Edildi",
-            "cancelled": "Iptal Edildi",
-            "completed": "Tamamlandi",
-        }
-        return labels.get(self._status, f"Bilinmeyen Durum ({self._status})")
-
-    def is_ready_for_delivery(self) -> bool:
-        return self._status == "confirmed" and self._amount_kg > 0 and self._unit_price > 0
-
-    def update_status(self, new_status: str) -> None:
-        if not self.can_modify():
-            raise ValueError("Tamamlanmis veya iptal edilmis satisin durumu guncellenemez.")
-        self.status = new_status
-
-    def is_cancellable(self) -> bool:
-        return self._status != "cancelled" and not self.is_ready_for_delivery()
-
-    def cancel_order_if_possible(self) -> bool:
-        if not self.is_cancellable():
-            return False
-        self._status = "cancelled"
-        return True
-
-    def is_order_valid(self) -> bool:
-        if not self._buyer_name.strip():
-            return False
-        if self._amount_kg <= 0 or self._unit_price <= 0:
-            return False
-        return self._status != "cancelled"
-
-    def order_age_days(self, reference_date: date | datetime | str | None = None) -> int:
-        start = self._sale_date
-        if reference_date is None:
-            target = date.today()
-        else:
-            target = self.parse_sale_date(reference_date)
-        return max(0, (target - start).days)
-
-    def delivery_days_by_distance(self, distance_km: float) -> int:
-        if distance_km < 0:
-            raise ValueError("Mesafe negatif olamaz.")
-        if not self.is_order_valid():
-            raise ValueError("Gecersiz veya iptal edilmis siparis icin teslim suresi hesaplanamaz.")
-        if distance_km <= 25:
-            return 1
-        if distance_km <= 150:
-            return 2
-        if distance_km <= 500:
-            return 4
-        return 7
-
-    def estimated_delivery_date(self, distance_km: float) -> str:
-        days = self.delivery_days_by_distance(distance_km)
-        return (self._sale_date + timedelta(days=days)).strftime("%Y-%m-%d")
-
-    def contract_status_code(self) -> str:
-        if self.is_cancelled():
-            return "IPTAL"
-        if self.is_order_valid():
-            return "AKTIF"
-        return "HATALI"
-
-    def priority_level(self, shipping_fee: float = 0.0, tax_rate: float = 0.0) -> str:
-        if self.contract_status_code() != "AKTIF":
-            return "DUSUK"
-        total = self.calculate_total() + max(0.0, float(shipping_fee))
-        if tax_rate > 0:
-            total = round(total * (1.0 + tax_rate), 2)
-        if total >= 1500.0 or self._amount_kg >= 50.0:
-            return "YUKSEK"
-        if total >= 500.0 or self._amount_kg >= 15.0:
-            return "ORTA"
-        return "NORMAL"
+        return f"[{self._satis_id}] {self._alici_adi} - {self._miktar_kg} kg ({self._durum})"

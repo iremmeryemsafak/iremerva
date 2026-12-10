@@ -1,107 +1,201 @@
 from datetime import date, datetime
-from app.modules.module_4.base import SaleBase
+from app.modules.module_4.base import SatisTemeli
+from app.modules.module_4.implementations import PerakendeSatis, SozlesmeliSatis, ToptanSatis
 
 
-class SaleRepository:
-    """Satis kayitlarini yonetmek ve raporlamak icin depo sinifi."""
+class SatisDeposu:
+    def __init__(self, kayitlar: list[SatisTemeli] | None = None) -> None:
+        self._kayitlar: list[SatisTemeli] = []
+        if kayitlar:
+            for kayit in kayitlar:
+                self.ekle(kayit)
 
-    def __init__(self, records: list[SaleBase] | None = None) -> None:
-        self._records: list[SaleBase] = []
-        if records:
-            for item in records:
-                self.add_sale(item)
+    def ekle(self, satis: SatisTemeli) -> None:
+        if not isinstance(satis, SatisTemeli):
+            raise TypeError("Kayit SatisTemeli turunde olmalidir.")
+        if any(mevcut.satis_id == satis.satis_id for mevcut in self._kayitlar):
+            raise ValueError(f"Bu satis kimligi zaten kayitli: {satis.satis_id}")
+        self._kayitlar.append(satis)
 
-    def add_sale(self, sale: SaleBase) -> None:
-        if not isinstance(sale, SaleBase):
-            raise TypeError("Kayit SaleBase turunde olmalidir.")
-        if any(existing.sale_id == sale.sale_id for existing in self._records):
-            raise ValueError(f"Bu satis kimligi zaten kayitli: {sale.sale_id}")
-        self._records.append(sale)
-
-    def remove_sale(self, sale_id: str) -> bool:
-        for idx, item in enumerate(self._records):
-            if item.sale_id == sale_id:
-                del self._records[idx]
+    def sil(self, satis_id: str) -> bool:
+        for indeks, kayit in enumerate(self._kayitlar):
+            if kayit.satis_id == satis_id:
+                del self._kayitlar[indeks]
                 return True
         return False
 
-    def find_by_id(self, sale_id: str) -> SaleBase | None:
-        for item in self._records:
-            if item.sale_id == sale_id:
-                return item
+    def id_ile_bul(self, satis_id: str) -> SatisTemeli | None:
+        for kayit in self._kayitlar:
+            if kayit.satis_id == satis_id:
+                return kayit
         return None
 
-    def all_sales(self) -> list[SaleBase]:
-        return list(self._records)
+    def hasat_id_ile_filtrele(self, hasat_id: str) -> list[SatisTemeli]:
+        if not isinstance(hasat_id, str) or not hasat_id.strip():
+            raise ValueError("Hasat kimligi bos olamaz.")
+        aranan = hasat_id.strip().lower()
+        return [kayit for kayit in self._kayitlar if kayit.hasat_id.lower() == aranan]
 
-    def count(self) -> int:
-        return len(self._records)
+    def sinif_turune_gore_filtrele(self, satis_sinifi: type[SatisTemeli]) -> list[SatisTemeli]:
+        if not isinstance(satis_sinifi, type) or not issubclass(satis_sinifi, SatisTemeli):
+            raise TypeError("Gecerli bir SatisTemeli alt sinifi verilmelidir.")
+        return [kayit for kayit in self._kayitlar if isinstance(kayit, satis_sinifi)]
 
-    def filter_by_buyer(self, buyer_name: str) -> list[SaleBase]:
-        query = buyer_name.strip().lower()
-        if not query:
+    def tumunu_getir(self) -> list[SatisTemeli]:
+        return list(self._kayitlar)
+
+    def kayit_sayisi(self) -> int:
+        return len(self._kayitlar)
+
+    def aliciya_gore_filtrele(self, alici_adi: str) -> list[SatisTemeli]:
+        arama = alici_adi.strip().lower()
+        if not arama:
             return []
-        return [item for item in self._records if query in item.buyer_name.lower()]
+        return [kayit for kayit in self._kayitlar if arama in kayit.alici_adi.lower()]
 
-    def filter_by_status(self, status_code: str) -> list[SaleBase]:
-        query = status_code.strip().lower()
-        return [item for item in self._records if item.status.lower() == query]
+    def duruma_gore_filtrele(self, durum: str) -> list[SatisTemeli]:
+        arama = durum.strip().lower()
+        return [kayit for kayit in self._kayitlar if kayit.durum.lower() == arama]
 
-    def filter_by_harvest(self, harvest_id: str) -> list[SaleBase]:
-        query = harvest_id.strip()
-        if not query:
-            return []
-        return [item for item in self._records if item.harvest_id == query]
-
-    def filter_by_date_range(
-        self, start_date: date | datetime | str, end_date: date | datetime | str
-    ) -> list[SaleBase]:
-        start_d = SaleBase.parse_sale_date(start_date)
-        end_d = SaleBase.parse_sale_date(end_date)
-        if end_d < start_d:
+    def tarih_araligina_gore_filtrele(
+        self, baslangic_tarihi: date | datetime | str, bitis_tarihi: date | datetime | str
+    ) -> list[SatisTemeli]:
+        baslangic = SatisTemeli.tarih_cozumle(baslangic_tarihi)
+        bitis = SatisTemeli.tarih_cozumle(bitis_tarihi)
+        if bitis < baslangic:
             raise ValueError("Bitis tarihi baslangic tarihinden once olamaz.")
-        return [item for item in self._records if start_d <= item.sale_date <= end_d]
+        return [kayit for kayit in self._kayitlar if baslangic <= kayit.satis_tarihi <= bitis]
 
-    def active_sales(self) -> list[SaleBase]:
-        return [item for item in self._records if not item.is_cancelled()]
-
-    def total_revenue(self, exclude_cancelled: bool = True) -> float:
-        total = 0.0
-        for item in self._records:
-            if exclude_cancelled and item.is_cancelled():
-                continue
-            total += item.calculate_total()
-        return round(total, 2)
-
-    def total_amount_kg(self, exclude_cancelled: bool = True) -> float:
-        total = 0.0
-        for item in self._records:
-            if exclude_cancelled and item.is_cancelled():
-                continue
-            total += item.amount_kg
-        return round(total, 2)
-
-    def buyer_total_revenue(self, buyer_name: str, exclude_cancelled: bool = True) -> float:
-        sales = self.filter_by_buyer(buyer_name)
-        total = 0.0
-        for item in sales:
-            if exclude_cancelled and item.is_cancelled():
-                continue
-            total += item.calculate_total()
-        return round(total, 2)
-
-    def period_revenue_report(
+    def satis_teklifi_olustur(
         self,
-        start_date: date | datetime | str,
-        end_date: date | datetime | str,
-        exclude_cancelled: bool = True,
-    ) -> dict[str, object]:
-        in_range = self.filter_by_date_range(start_date, end_date)
-        valid_items = [k for k in in_range if not (exclude_cancelled and k.is_cancelled())]
+        satis_turu: str,
+        satis_id: str,
+        hasat_id: str,
+        alici_adi: str,
+        miktar_kg: float,
+        birim_fiyat: float,
+        satis_tarihi: date | datetime | str,
+        **ek_parametreler,
+    ) -> SatisTemeli:
+        tur = satis_turu.strip().lower()
+        if tur in ("wholesale", "toptan"):
+            satis: SatisTemeli = ToptanSatis(
+                satis_id=satis_id,
+                hasat_id=hasat_id,
+                alici_adi=alici_adi,
+                miktar_kg=miktar_kg,
+                birim_fiyat=birim_fiyat,
+                satis_tarihi=satis_tarihi,
+                durum="offered",
+                **ek_parametreler,
+            )
+        elif tur in ("retail", "perakende"):
+            satis = PerakendeSatis(
+                satis_id=satis_id,
+                hasat_id=hasat_id,
+                alici_adi=alici_adi,
+                miktar_kg=miktar_kg,
+                birim_fiyat=birim_fiyat,
+                satis_tarihi=satis_tarihi,
+                durum="offered",
+                **ek_parametreler,
+            )
+        elif tur in ("contract", "sozlesmeli"):
+            satis = SozlesmeliSatis(
+                satis_id=satis_id,
+                hasat_id=hasat_id,
+                alici_adi=alici_adi,
+                miktar_kg=miktar_kg,
+                birim_fiyat=birim_fiyat,
+                satis_tarihi=satis_tarihi,
+                durum="offered",
+                **ek_parametreler,
+            )
+        else:
+            raise ValueError(f"Gecersiz satis turu: {satis_turu}")
+        self.ekle(satis)
+        return satis
+
+    def satisi_onayla_ve_teslim_et(self, satis_id: str) -> SatisTemeli:
+        satis = self._kayit_getir(satis_id)
+        satis.satisi_onayla()
+        satis.satisi_teslim_et()
+        return satis
+
+    def satisi_iptal_et(self, satis_id: str) -> SatisTemeli:
+        satis = self._kayit_getir(satis_id)
+        if satis.teslim_edildi_mi():
+            raise ValueError("Teslim edilmis satis iptal edilemez.")
+        satis.satisi_iptal_et()
+        return satis
+
+    def ture_gore_tutar_hesapla(self, satis_id: str) -> float:
+        satis = self._kayit_getir(satis_id)
+        return satis.toplam_tutar_hesapla()
+
+    def aliciya_gore_satis_listele(self, alici_adi: str) -> list[SatisTemeli]:
+        return self.aliciya_gore_filtrele(alici_adi)
+
+    def alici_bazinda_toplam_tutar(self, alici_adi: str, iptalleri_haric_tut: bool = True) -> float:
+        satislar = self.aliciya_gore_filtrele(alici_adi)
+        toplam = 0.0
+        for kayit in satislar:
+            if iptalleri_haric_tut and kayit.iptal_edildi_mi():
+                continue
+            toplam += kayit.toplam_tutar_hesapla()
+        return round(toplam, 2)
+
+    def alici_ozet_raporu(self, alici_adi: str, iptalleri_haric_tut: bool = True) -> dict[str, object]:
+        kayitlar = [
+            k
+            for k in self.aliciya_gore_filtrele(alici_adi)
+            if not (iptalleri_haric_tut and k.iptal_edildi_mi())
+        ]
         return {
-            "baslangic": SaleBase.parse_sale_date(start_date).isoformat(),
-            "bitis": SaleBase.parse_sale_date(end_date).isoformat(),
-            "gecerli_satis_sayisi": len(valid_items),
-            "toplam_kg": round(sum(k.amount_kg for k in valid_items), 2),
-            "toplam_gelir": round(sum(k.calculate_total() for k in valid_items), 2),
+            "alici_adi": alici_adi.strip(),
+            "satis_sayisi": len(kayitlar),
+            "toplam_miktar_kg": round(sum(k.miktar_kg for k in kayitlar), 2),
+            "toplam_tutar": round(sum(k.toplam_tutar_hesapla() for k in kayitlar), 2),
         }
+
+    def donemsel_gelir_raporu_uret(
+        self,
+        baslangic_tarihi: date | datetime | str,
+        bitis_tarihi: date | datetime | str,
+        iptalleri_haric_tut: bool = True,
+    ) -> dict[str, object]:
+        baslangic = SatisTemeli.tarih_cozumle(baslangic_tarihi)
+        bitis = SatisTemeli.tarih_cozumle(bitis_tarihi)
+        kayitlar = self.tarih_araligina_gore_filtrele(baslangic, bitis)
+        aktif_kayitlar = [k for k in kayitlar if not (iptalleri_haric_tut and k.iptal_edildi_mi())]
+        ture_gore = {"toptan": 0.0, "perakende": 0.0, "sozlesmeli": 0.0}
+        for kayit in aktif_kayitlar:
+            tutar = kayit.toplam_tutar_hesapla()
+            if isinstance(kayit, ToptanSatis):
+                ture_gore["toptan"] = round(ture_gore["toptan"] + tutar, 2)
+            elif isinstance(kayit, PerakendeSatis):
+                ture_gore["perakende"] = round(ture_gore["perakende"] + tutar, 2)
+            elif isinstance(kayit, SozlesmeliSatis):
+                ture_gore["sozlesmeli"] = round(ture_gore["sozlesmeli"] + tutar, 2)
+        return {
+            "baslangic_tarihi": baslangic.isoformat(),
+            "bitis_tarihi": bitis.isoformat(),
+            "satis_sayisi": len(aktif_kayitlar),
+            "toplam_miktar_kg": round(sum(k.miktar_kg for k in aktif_kayitlar), 2),
+            "toplam_gelir": round(sum(k.toplam_tutar_hesapla() for k in aktif_kayitlar), 2),
+            "ture_gore_gelir": ture_gore,
+        }
+
+    def toplam_gelir(self, iptalleri_haric_tut: bool = True) -> float:
+        toplam = 0.0
+        for kayit in self._kayitlar:
+            if iptalleri_haric_tut and kayit.iptal_edildi_mi():
+                continue
+            toplam += kayit.toplam_tutar_hesapla()
+        return round(toplam, 2)
+
+    def _kayit_getir(self, satis_id: str) -> SatisTemeli:
+        satis = self.id_ile_bul(satis_id)
+        if satis is None:
+            raise KeyError(f"Satis kaydi bulunamadi: {satis_id}")
+        return satis
