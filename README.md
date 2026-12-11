@@ -41,5 +41,7 @@ Kendi modüllerimizdeki kuralları ve yazdığımız birim testleri bozmadan, ik
 
 Proje ana klasöründeyken terminalde şu komutlarla çalıştırabilirsin:
 
+
 python main.py
 python -m unittest discover -s tests -v
+
