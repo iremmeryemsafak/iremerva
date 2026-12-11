@@ -1,4 +1,5 @@
 # iremerva
+# iremerva
 # Akıllı Tarım Yönetim Sistemi (NYP Projesi)
 
 Bu proje, Nesne Yönelimli Programlama (NYP) dersi kapsamında iki kişi ortak geliştirdiğimiz hasat, depolama ve satış sistemi. Kendi modüllerimizi ayrı dosyalarda kurduk, iki modülün birbirine bağlanıp çalışmasını da ortak `main.py` içinde toparladık.
@@ -41,7 +42,5 @@ Kendi modüllerimizdeki kuralları ve yazdığımız birim testleri bozmadan, ik
 
 Proje ana klasöründeyken terminalde şu komutlarla çalıştırabilirsin:
 
-
 python main.py
-python -m unittest discover -s tests -v
-
+python -m unittest discover -s tests -vs
