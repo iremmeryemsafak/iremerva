@@ -180,7 +180,7 @@ class SatisTemeli(ABC):
 
     @abstractmethod
     def ozet_bilgi(self) -> str:
-        pass
-
+            pass
+    
     def __str__(self) -> str:
-        return f"[{self._satis_id}] {self._alici_adi} - {self._miktar_kg} kg ({self._durum})"
+            return f"[{self._satis_id}] {self._alici_adi} - {self._miktar_kg} kg ({self._durum})"

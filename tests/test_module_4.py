@@ -525,10 +525,10 @@ class EkSenaryoTestleri(unittest.TestCase):
         beklenen = round((90 * 20.0) * 0.90, 2)
         self.assertEqual(s.toplam_tutar_hesapla(), beklenen)
     def test_ek_dogrulama_86(self) -> None:
-        s = PerakendeSatis('VP-86', 'VH-86', 'Alici-86', 89.0, 15.0, '2026-12-04', pazar_yeri='Pazar-86', tezgah_ucreti=5.0)
-        beklenen = round((89 * 15.0) + 5.0, 2)
-        self.assertEqual(s.toplam_tutar_hesapla(), beklenen)
-
-
-if __name__ == '__main__':
-    unittest.main()
+            s = PerakendeSatis('VP-86', 'VH-86', 'Alici-86', 89.0, 15.0, '2026-12-04', pazar_yeri='Pazar-86', tezgah_ucreti=5.0)
+            beklenen = round((89 * 15.0) + 5.0, 2)
+            self.assertEqual(s.toplam_tutar_hesapla(), beklenen)
+    
+    
+    if __name__ == '__main__':
+        unittest.main()
